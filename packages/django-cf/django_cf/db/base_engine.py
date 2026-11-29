@@ -319,11 +319,12 @@ class CFCursor:
                 > rewritten_query.count("django_datetime_trunc(")
                 and str(error) == binding_error
             ):
-                raise NotSupportedError(
+                error.add_note(
                     "Django datetime truncation on Durable Objects produced a binding "
-                    "count mismatch. The SQL rewrite cannot preserve time zones for this "
-                    "query. Filter with UTC timestamp ranges or truncate in Python."
-                ) from error
+                    "count mismatch. Filter with UTC timestamp ranges, or fetch the "
+                    "timestamps and convert to the target time zone before truncating "
+                    "in Python."
+                )
             raise
 
         return self

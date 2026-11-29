@@ -117,9 +117,12 @@ class TestDOExceptionHandling:
         failures, naive_buckets = await stub.datetime_trunc_results()
 
         assert len(failures) == 2
-        for name, message in failures:
-            assert name == "NotSupportedError", message
-            assert "cannot preserve time zones" in message
+        for name, message, notes in failures:
+            assert name == "JsException", message
+            assert message == "Error: Wrong number of parameter bindings for SQL query."
+            assert len(notes) == 1
+            assert "UTC timestamp ranges" in notes[0]
+            assert "convert to the target time zone" in notes[0]
         assert naive_buckets == ["2024-03-10T00:00:00", "2024-03-10T07:00:00"]
 
 

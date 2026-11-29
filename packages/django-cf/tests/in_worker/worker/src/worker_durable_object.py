@@ -100,7 +100,9 @@ class TestDurableObject(DjangoCFDurableObject, DurableObject):
             try:
                 list(buckets)
             except Exception as error:
-                failures.append([type(error).__name__, str(error)])
+                failures.append(
+                    [type(error).__name__, str(error), getattr(error, "__notes__", [])]
+                )
 
             with override_settings(USE_TZ=False):
                 naive_bucket = users.annotate(bucket=trunc("date_joined")).values_list(
