@@ -111,6 +111,17 @@ class TestDOExceptionHandling:
         stub = await get_do_stub(env)
         await stub.test_binding_errors_propagate()
 
+    @pytest.mark.asyncio
+    async def test_datetime_trunc_binding_mismatch(self, env):
+        stub = env.DO_STORAGE.getByName("django-cf-datetime-trunc")
+        failures, naive_buckets = await stub.datetime_trunc_results()
+
+        assert len(failures) == 2
+        for name, message in failures:
+            assert name == "NotSupportedError", message
+            assert "cannot preserve time zones" in message
+        assert naive_buckets == ["2024-03-10T00:00:00", "2024-03-10T07:00:00"]
+
 
 class TestDOParamConversion:
     def test_boolean_true_not_converted_in_process_query(self):

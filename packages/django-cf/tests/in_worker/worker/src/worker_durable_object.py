@@ -76,3 +76,36 @@ class TestDurableObject(DjangoCFDurableObject, DurableObject):
             assert "no such table" in str(exc).lower()
         else:
             raise AssertionError("expected the real Durable Object binding to raise")
+
+    async def datetime_trunc_results(self):
+        from datetime import timedelta, timezone
+
+        from django.contrib.auth.models import User
+        from django.db.models.functions import TruncDay, TruncHour
+        from django.test import override_settings
+
+        sql = self.ctx.storage.sql
+        sql.exec("DROP TABLE IF EXISTS auth_user")
+        sql.exec("CREATE TABLE auth_user (date_joined TEXT)")
+        sql.exec("INSERT INTO auth_user VALUES (?)", "2024-03-10 07:30:00")
+        users = User.objects.using("do")
+        target_tz = timezone(timedelta(hours=-8))
+        failures = []
+        naive_buckets = []
+
+        for trunc in (TruncDay, TruncHour):
+            buckets = users.annotate(
+                bucket=trunc("date_joined", tzinfo=target_tz)
+            ).values_list("bucket", flat=True)
+            try:
+                list(buckets)
+            except Exception as error:
+                failures.append([type(error).__name__, str(error)])
+
+            with override_settings(USE_TZ=False):
+                naive_bucket = users.annotate(bucket=trunc("date_joined")).values_list(
+                    "bucket", flat=True
+                )
+                naive_buckets.extend(bucket.isoformat() for bucket in naive_bucket)
+
+        return [failures, naive_buckets]
