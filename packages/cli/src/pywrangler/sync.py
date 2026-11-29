@@ -3,6 +3,7 @@ import logging
 import os
 import shutil
 import stat
+import sys
 from pathlib import Path
 
 import click
@@ -190,7 +191,7 @@ def _install_requirements_to_vendor(
     # Install packages into vendor directory
     vendor_path.mkdir(parents=True, exist_ok=True)
     if vendor_path.is_symlink() or (
-        os.name == "nt"
+        sys.platform == "win32"
         and vendor_path.lstat().st_reparse_tag == stat.IO_REPARSE_TAG_MOUNT_POINT
     ):
         raise OSError(
