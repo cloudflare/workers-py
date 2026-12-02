@@ -509,7 +509,6 @@ class TestEnsureVenvVersion:
 
 class TestCreatePyodideVenv:
     @patch.object(pywrangler_sync, "run_command")
-    @patch.object(pywrangler_sync, "check_uv_version")
     @patch.object(
         pywrangler_sync,
         "get_uv_pyodide_interp_name",
@@ -517,7 +516,7 @@ class TestCreatePyodideVenv:
     )
     @patch.object(pywrangler_sync, "get_python_version", return_value="3.14")
     def test_recreates_on_version_mismatch(
-        self, mock_version, mock_interp, mock_check, mock_run, tmp_path
+        self, mock_version, mock_interp, mock_run, tmp_path
     ):
         venv = tmp_path / ".venv-workers" / "pyodide-venv"
         venv.mkdir(parents=True)
@@ -549,3 +548,15 @@ class TestCreatePyodideVenv:
             pywrangler_sync.create_pyodide_venv()
 
         mock_run.assert_not_called()
+
+
+class TestRunCommandUsesBundledUv:
+    def test_uv_resolves_to_bundled_binary(self):
+        from uv import find_uv_bin
+
+        with patch.object(pywrangler_utils.subprocess, "run") as mock_run:
+            pywrangler_utils.run_command(["uv", "--version"])
+
+        command = mock_run.call_args[0][0]
+        assert Path(command[0]).parent == Path(find_uv_bin()).parent
+        assert command[1:] == ["--version"]

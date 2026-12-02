@@ -22,6 +22,10 @@ dependencies = [
     "pyjson5>=1.6.0",
     "pyodide-py",
     "workers-runtime-sdk>=0.1.0",
+    # - min: 0.13.4 includes the eMudhra certificate fix.
+    # - max: (FIXME) 0.13.10 bumped Pyodide for Python 3.14 to 314.0.8, which has a
+    #   Windows regression.
+    "uv>=0.13.4,<0.13.10",
 ]
 
 [dependency-groups]
@@ -33,9 +37,6 @@ dev = [
   "mypy>=1.0.0",
   "pre-commit>=4.3.0",
 ]
-
-[project.optional-dependencies]
-build = ["uv ~= 0.5.23"]
 
 [tool.uv.sources]
 workers-runtime-sdk = { path = "../runtime-sdk", editable = true }
@@ -89,7 +90,7 @@ tag_format = "workers-py-v{version}"
 version_toml = ["pyproject.toml:project.version"]
 build_command = """
   pip install uv
-  python -m pip install -e .[build]
+  python -m pip install -e .
   uv lock --upgrade-package "$PACKAGE_NAME"
   git add uv.lock
   uv build

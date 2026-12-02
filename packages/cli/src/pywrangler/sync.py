@@ -12,7 +12,6 @@ from .resolve import (
     resolve_requirements,
 )
 from .utils import (
-    check_uv_version,
     check_wrangler_config,
     find_pyproject_toml,
     get_lockfile_path,
@@ -157,7 +156,6 @@ def create_pyodide_venv() -> None:
     if _ensure_venv_version(pyodide_venv_path, wanted_python_version):
         return
 
-    check_uv_version()
     logger.debug(f"Creating Pyodide virtual environment at {pyodide_venv_path}...")
     pyodide_venv_path.parent.mkdir(parents=True, exist_ok=True)
     interp_name = get_uv_pyodide_interp_name()
