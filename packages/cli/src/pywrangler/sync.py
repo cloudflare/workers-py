@@ -166,6 +166,22 @@ def create_pyodide_venv() -> None:
     run_command(["uv", "venv", str(pyodide_venv_path), "--python", interp_name])
 
 
+def _is_windows_junction(path: Path) -> bool:
+    return (
+        sys.platform == "win32"
+        and path.lstat().st_reparse_tag == stat.IO_REPARSE_TAG_MOUNT_POINT
+    )
+
+
+def _remove_vendor_entry(path: Path) -> None:
+    if _is_windows_junction(path):
+        path.rmdir()
+    elif not path.is_symlink() and path.is_dir():
+        shutil.rmtree(path)
+    else:
+        path.unlink()
+
+
 def _install_requirements_to_vendor(
     plan: InstallPlan, allow_build: bool = False
 ) -> str | None:
@@ -190,10 +206,7 @@ def _install_requirements_to_vendor(
 
     # Install packages into vendor directory
     vendor_path.mkdir(parents=True, exist_ok=True)
-    if vendor_path.is_symlink() or (
-        sys.platform == "win32"
-        and vendor_path.lstat().st_reparse_tag == stat.IO_REPARSE_TAG_MOUNT_POINT
-    ):
+    if vendor_path.is_symlink() or _is_windows_junction(vendor_path):
         raise OSError(
             f"Cannot refresh {vendor_path} while it points to another directory. "
             "Replace the link with a regular directory and retry."
@@ -238,12 +251,8 @@ def _install_requirements_to_vendor(
 
     gitignore = vendor_path / ".gitignore"
     for generated in vendor_path.iterdir():
-        if generated == gitignore:
-            continue
-        if generated.is_dir() and not generated.is_symlink():
-            shutil.rmtree(generated)
-        else:
-            generated.unlink()
+        if generated != gitignore:
+            _remove_vendor_entry(generated)
     shutil.copytree(
         pyodide_site_packages,
         vendor_path,

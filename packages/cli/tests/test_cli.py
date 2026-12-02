@@ -291,24 +291,14 @@ def test_sync_command_integration(dependencies, test_dir):  # noqa: C901 (test c
             )
 
 
-@pytest.mark.parametrize("existing_rules", [None, b"", b"*.txt\r\n!keep.txt\r\n"])
-def test_sync_vendor_gitignore(tmp_path, monkeypatch, existing_rules):
+@pytest.fixture
+def vendor_install_plan(tmp_path, monkeypatch):
     monkeypatch.setattr(pywrangler_sync, "get_project_root", lambda: tmp_path)
     monkeypatch.setattr(pywrangler_sync, "get_python_version", lambda: "3.13")
     monkeypatch.setattr(pywrangler_sync, "get_pywrangler_version", lambda: "test")
 
-    root_gitignore = tmp_path / ".gitignore"
-    root_gitignore.write_bytes(b"local-settings.toml\n")
-    vendor_path = tmp_path / "python_modules"
-    vendor_path.mkdir()
-    vendor_gitignore = vendor_path / ".gitignore"
-    if existing_rules is not None:
-        vendor_gitignore.write_bytes(existing_rules)
-    (vendor_path / "stale.py").touch()
-
     lockfile = tmp_path / "pylock.toml"
     lockfile.write_text('[[packages]]\nname = "example"\nversion = "1"\n')
-    plan = pywrangler_sync.InstallPlan(lockfile)
 
     def install_example(*args, **kwargs):
         site_packages = pywrangler_sync.get_pyodide_venv_path() / (
@@ -320,7 +310,21 @@ def test_sync_vendor_gitignore(tmp_path, monkeypatch, existing_rules):
         return subprocess.CompletedProcess(args, 0)
 
     monkeypatch.setattr(pywrangler_sync, "run_command", install_example)
-    assert pywrangler_sync._install_requirements_to_vendor(plan) is None
+    return pywrangler_sync.InstallPlan(lockfile)
+
+
+@pytest.mark.parametrize("existing_rules", [None, b"", b"*.txt\r\n!keep.txt\r\n"])
+def test_sync_vendor_gitignore(tmp_path, vendor_install_plan, existing_rules):
+    root_gitignore = tmp_path / ".gitignore"
+    root_gitignore.write_bytes(b"local-settings.toml\n")
+    vendor_path = tmp_path / "python_modules"
+    vendor_path.mkdir()
+    vendor_gitignore = vendor_path / ".gitignore"
+    if existing_rules is not None:
+        vendor_gitignore.write_bytes(existing_rules)
+    (vendor_path / "stale.py").touch()
+
+    assert pywrangler_sync._install_requirements_to_vendor(vendor_install_plan) is None
     if existing_rules is None:
         assert (
             vendor_gitignore.read_text()
@@ -332,6 +336,37 @@ def test_sync_vendor_gitignore(tmp_path, monkeypatch, existing_rules):
     assert (vendor_path / "example.py").exists()
     assert (vendor_path / ".synced").exists()
     assert not (vendor_path / "stale.py").exists()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Directory junctions are Windows-only")
+@pytest.mark.parametrize(
+    "linked_vendor_root", [False, True], ids=["child", "vendor-root"]
+)
+def test_sync_vendor_junction(tmp_path, vendor_install_plan, linked_vendor_root):
+    vendor_path = tmp_path / "python_modules"
+    linked_path = vendor_path if linked_vendor_root else vendor_path / "stale"
+    linked_path.parent.mkdir(exist_ok=True)
+    target = tmp_path / "target"
+    target.mkdir()
+    sentinel = target / "keep.py"
+    sentinel.write_text("keep\n")
+    subprocess.run(
+        ["cmd.exe", "/d", "/c", "mklink", "/J", str(linked_path), str(target)],
+        capture_output=True,
+        check=True,
+    )
+
+    if linked_vendor_root:
+        with pytest.raises(OSError, match="points to another directory"):
+            pywrangler_sync._install_requirements_to_vendor(vendor_install_plan)
+        assert linked_path.exists()
+    else:
+        assert (
+            pywrangler_sync._install_requirements_to_vendor(vendor_install_plan) is None
+        )
+        assert not linked_path.exists()
+        assert (vendor_path / "example.py").exists()
+    assert sentinel.read_text() == "keep\n"
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Symlink creation requires privileges")
