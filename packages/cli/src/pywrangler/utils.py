@@ -19,6 +19,7 @@ import pyjson5
 from rich.console import Console
 from rich.logging import RichHandler
 from rich.theme import Theme
+from uv import find_uv_bin
 
 from .metadata import PYTHON_COMPAT_VERSIONS
 
@@ -145,6 +146,9 @@ def run_command(
     """
     logger.log(RUNNING_LEVEL, f"{' '.join(str(arg) for arg in command)}")
 
+    if command[0] == "uv":
+        command = [find_uv_bin(), *command[1:]]
+
     # Some tools like `npm` may be a batch file on Windows (npm.cmd), and calling them only by
     # name may fails in subprocess.run. Use shutil.which to find the real name.
     abspath = shutil.which(command[0])
@@ -238,20 +242,7 @@ def get_pywrangler_config() -> dict:
     return config if isinstance(config, dict) else {}
 
 
-MIN_UV_VERSION = (0, 13, 4)
 MIN_WRANGLER_VERSION = (4, 127, 1)
-
-
-def check_uv_version() -> None:
-    res = run_command(["uv", "--version"], capture_output=True)
-    ver_str = res.stdout.split(" ")[1]
-    ver = tuple(int(x) for x in ver_str.split("."))
-    if ver >= MIN_UV_VERSION:
-        return
-    min_version_str = ".".join(str(x) for x in MIN_UV_VERSION)
-    logger.error(f"uv version at least {min_version_str} required, have {ver_str}.")
-    logger.error("Update uv with `uv self update`.")
-    raise click.exceptions.Exit(code=1)
 
 
 def check_wrangler_version() -> None:
