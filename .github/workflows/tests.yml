@@ -31,6 +31,12 @@ jobs:
       with:
         python-version: ${{ matrix.python-version }}
 
+    - name: Preinstall Pyodide 314.0.7 for Windows CLI tests
+      if: runner.os == 'Windows'
+      env:
+        UV_PYTHON_DOWNLOADS_JSON_URL: https://raw.githubusercontent.com/astral-sh/uv/6b2d39dcc390293d51c9c0d2bbcd650f4bcbfdce/crates/uv-python-managed/download-metadata.json
+      run: uv python install --no-bin cpython-3.14.2-emscripten-wasm32-musl
+
     - name: Run CLI tests
       working-directory: packages/cli
       run: |
