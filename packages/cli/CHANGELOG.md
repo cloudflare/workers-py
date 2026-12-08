@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.17.10 (2026-12-08)
+
+### Bug Fixes
+
+- Bundle uv and remove version check ([#300](https://github.com/cloudflare/workers-py/pull/300),
+  [`5443356`](https://github.com/cloudflare/workers-py/commit/5443356e29ded331f5ad6d54a17d6953fdf28694))
+
+
 ## v1.17.9 (2026-10-23)
 
 ### Bug Fixes
