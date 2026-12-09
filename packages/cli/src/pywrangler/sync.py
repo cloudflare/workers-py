@@ -2,6 +2,8 @@ import configparser
 import logging
 import os
 import shutil
+import stat
+import sys
 from pathlib import Path
 
 import click
@@ -162,6 +164,22 @@ def create_pyodide_venv() -> None:
     run_command(["uv", "venv", str(pyodide_venv_path), "--python", interp_name])
 
 
+def _is_windows_junction(path: Path) -> bool:
+    return (
+        sys.platform == "win32"
+        and path.lstat().st_reparse_tag == stat.IO_REPARSE_TAG_MOUNT_POINT
+    )
+
+
+def _remove_vendor_entry(path: Path) -> None:
+    if _is_windows_junction(path):
+        path.rmdir()
+    elif not path.is_symlink() and path.is_dir():
+        shutil.rmtree(path)
+    else:
+        path.unlink()
+
+
 def _install_requirements_to_vendor(
     plan: InstallPlan, allow_build: bool = False
 ) -> str | None:
@@ -186,6 +204,11 @@ def _install_requirements_to_vendor(
 
     # Install packages into vendor directory
     vendor_path.mkdir(parents=True, exist_ok=True)
+    if vendor_path.is_symlink() or _is_windows_junction(vendor_path):
+        raise OSError(
+            f"Cannot refresh {vendor_path} while it points to another directory. "
+            "Replace the link with a regular directory and retry."
+        )
     relative_vendor_path = vendor_path.relative_to(get_project_root())
     logger.info(
         f"Installing packages into [bold]{relative_vendor_path}[/bold]...",
@@ -224,8 +247,24 @@ def _install_requirements_to_vendor(
     if result.returncode != 0:
         return result.stdout.strip()
 
-    shutil.rmtree(vendor_path)
-    shutil.copytree(pyodide_site_packages, vendor_path)
+    gitignore = vendor_path / ".gitignore"
+    for generated in vendor_path.iterdir():
+        if generated != gitignore:
+            _remove_vendor_entry(generated)
+    shutil.copytree(
+        pyodide_site_packages,
+        vendor_path,
+        dirs_exist_ok=True,
+        ignore=lambda directory, _: [gitignore.name]
+        if Path(directory) == pyodide_site_packages
+        else [],
+    )
+
+    try:
+        with gitignore.open("x", encoding="utf-8") as ignore_file:
+            ignore_file.write("# Automatically created by pywrangler.\n*\n")
+    except FileExistsError:
+        pass
 
     # Create a pyvenv.cfg file in python_modules to mark it as a virtual environment
     (vendor_path / "pyvenv.cfg").touch()
