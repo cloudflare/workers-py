@@ -42,8 +42,8 @@ This package provides integration with the following Cloudflare products:
 Use Cloudflare D1, a serverless SQL database, as your Django application's database.
 
 **Important:**
-*   **Transactions are disabled** for all D1 database engines. Every query is committed immediately.
-*   The D1 backend has some limitations compared to traditional SQLite or other SQL databases. Many advanced ORM features or direct SQL functions (especially those used in Django Admin) might not be fully supported. Refer to the "Limitations" section.
+*   **`transaction.atomic()` works, one writer at a time.** D1 has no interactive transactions, so they are emulated with an undo log and a database-wide write lock. Reads never wait, but can see uncommitted writes. See [docs/d1-backend.md](https://github.com/cloudflare/workers-py/blob/main/packages/django-cf/docs/d1-backend.md#transactions).
+*   Refer to the "Limitations" section for what differs from SQLite.
 
 **Configuration:**
 
@@ -606,8 +606,9 @@ Each template includes:
 ## Limitations
 
 *   **D1 Database:**
-    *   **Transactions are disabled.** All queries are final, and rollbacks are not available.
-    *   A number of Django ORM features, particularly those relying on specific SQL functions (e.g., some used by the Django Admin), may not work as expected or at all. Django Admin functionality will be limited.
+    *   **Transactions are emulated.** While an `atomic()` block that has written is open, every other write waits for it, so keep those blocks short. Concurrent reads can see uncommitted writes; use `select_for_update()` for read-modify-write. Details and the full list of gaps: [docs/d1-backend.md](https://github.com/cloudflare/workers-py/blob/main/packages/django-cf/docs/d1-backend.md).
+    *   Foreign keys are always enforced.
+    *   `__regex`/`__iregex` and the `MD5`/`SHA*` functions scan the table and work up to 5000 distinct values.
     *   Always refer to the official [Django limitations for SQLite databases](https://docs.djangoproject.com/en/stable/ref/databases/#sqlite-notes), as D1 is SQLite-compatible but has its own serverless characteristics.
 *   **Durable Objects:**
     *   **Transactions are disabled.** All queries are final, and rollbacks are not available.

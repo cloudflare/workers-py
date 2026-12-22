@@ -350,4 +350,5 @@ urlpatterns = [
         test_decimal_transaction_view,
         name="test_decimal_transaction",
     ),
+    path("", include("app.transaction_views")),
 ]

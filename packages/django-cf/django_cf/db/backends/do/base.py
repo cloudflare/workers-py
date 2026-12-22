@@ -1,53 +1,27 @@
-from ...base_engine import CFDatabaseWrapper, CFResult
+from ...base_engine import CFDatabaseWrapper
+from ...dbapi_errors import translate
+from ...features import NonTransactionalFeatures
+from ...sqlconv import from_binding, js_binds, to_py
 from .storage import get_storage
 
 
 class DatabaseWrapper(CFDatabaseWrapper):
-    vendor = "cloudflare_durable_objects"
     display_name = "DO"
-    binding: str
+    features_class = NonTransactionalFeatures
+    emulate_transactions = False
 
-    def get_connection_params(self):
-        return {}
+    def run_read(self, sql, binds):
+        try:
+            from pyodide.ffi import jsnull
+        except ImportError:
+            jsnull = None
+        try:
+            cursor = get_storage().exec(sql, *js_binds(binds))
+            return list(cursor.columnNames), from_binding(
+                to_py(cursor.raw().toArray()), jsnull
+            )
+        except Exception as exc:
+            raise translate(exc) from exc
 
-    def process_query(self, query, params=None):
-        if params is None:
-            query = query.replace("%s", "?")
-        else:
-            new_params = []
-            for param in params:
-                if param is None:
-                    query = query.replace("%s", "null", 1)
-                else:
-                    new_params.append(param)
-                    query = query.replace("%s", "?", 1)
-
-            params = new_params
-
-        if self.cursor()._defer_foreign_keys:
-            return f"""
-            PRAGMA defer_foreign_keys = on
-
-            {query}
-
-            PRAGMA defer_foreign_keys = off
-            """
-
-        return query, params
-
-    def run_query(self, query, params=None) -> CFResult:
-        proc_query, params = self.process_query(query, params)
-
-        db = get_storage()
-
-        if params:
-            stmt = db.exec(proc_query, *params)
-        else:
-            stmt = db.exec(proc_query)
-
-        response = stmt.raw().toArray()
-        result = CFResult.from_object(
-            query, params, response, stmt.rowsRead, stmt.rowsWritten
-        )
-
-        return result
+    def run_batch(self, statements):
+        return [self.run_read(sql, binds) for sql, binds in statements]

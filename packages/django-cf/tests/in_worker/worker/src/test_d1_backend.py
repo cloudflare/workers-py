@@ -56,89 +56,12 @@ def _cursor_tables():
         _drop_cursor_tables()
 
 
-class TestD1DatabaseWrapperProcessQuery:
-    def test_process_query_no_params(self):
-        wrapper = D1_BACKEND
-
-        result_query, result_params = wrapper.process_query(
-            "SELECT * FROM users WHERE id = %s", None
-        )
-
-        assert result_query == "SELECT * FROM users WHERE id = ?"
-        assert result_params is None
-
-    def test_process_query_with_params(self):
-        wrapper = D1_BACKEND
-
-        result_query, result_params = wrapper.process_query(
-            "SELECT * FROM users WHERE id = %s AND name = %s", [1, "test"]
-        )
-
-        assert result_query == "SELECT * FROM users WHERE id = ? AND name = ?"
-        assert result_params == [1, "test"]
-
-    def test_process_query_null_param_replaced_with_literal(self):
-        wrapper = D1_BACKEND
-
-        result_query, result_params = wrapper.process_query(
-            "INSERT INTO users (name, email) VALUES (%s, %s)", ["test", None]
-        )
-
-        assert "null" in result_query
-        assert result_params == ["test"]
-
-    def test_process_query_all_null_params(self):
-        wrapper = D1_BACKEND
-
-        result_query, result_params = wrapper.process_query(
-            "INSERT INTO users (name, email) VALUES (%s, %s)", [None, None]
-        )
-
-        assert result_query == "INSERT INTO users (name, email) VALUES (null, null)"
-        assert result_params == []
-
-    def test_process_query_mixed_params(self):
-        wrapper = D1_BACKEND
-
-        result_query, result_params = wrapper.process_query(
-            "UPDATE users SET name = %s, email = %s, age = %s WHERE id = %s",
-            ["test", None, 25, None],
-        )
-
-        assert result_params == ["test", 25]
-        assert result_query.count("?") == 2
-        assert result_query.count("null") == 2
-
-    def test_process_query_with_defer_foreign_keys(self):
-        cursor = D1_BACKEND.cursor()
-        cursor.defer_foreign_keys(True)
-        try:
-            result = D1_BACKEND.process_query(
-                "INSERT INTO users (name) VALUES (%s)", ["test"]
-            )
-        finally:
-            cursor.defer_foreign_keys(False)
-
-        assert "PRAGMA defer_foreign_keys = on" in result
-        assert "PRAGMA defer_foreign_keys = off" in result
-
-    def test_process_query_date_trunc_replacement(self):
-        wrapper = D1_BACKEND
-
-        result_query, _ = wrapper.process_query(
-            "SELECT django_date_trunc(%s, created_at, %s, %s) FROM orders",
-            ["year", "UTC", "UTC"],
-        )
-
-        assert "django_date_trunc" not in result_query
-        assert "CASE" in result_query or "STRFTIME" in result_query
-
-
 class TestD1DatabaseWrapperConfiguration:
     def test_vendor_name(self):
         from django_cf.db.backends.d1.base import DatabaseWrapper
 
-        assert DatabaseWrapper.vendor == "cloudflare_d1"
+        # Django picks its SQLite-specific SQL by vendor.
+        assert DatabaseWrapper.vendor == "sqlite"
 
     def test_display_name(self):
         from django_cf.db.backends.d1.base import DatabaseWrapper
@@ -152,7 +75,9 @@ class TestD1GetConnectionParams:
 
         from django_cf.db.backends.d1.base import DatabaseWrapper
 
-        wrapper = DatabaseWrapper({"CLOUDFLARE_BINDING": None}, "missing-binding")
+        wrapper = DatabaseWrapper(
+            {"CLOUDFLARE_BINDING": None, "OPTIONS": {}}, "missing-binding"
+        )
 
         with pytest.raises(ImproperlyConfigured) as exc_info:
             wrapper.get_connection_params()
@@ -237,43 +162,3 @@ class TestD1RunQuery:
             ]
 
             assert sorted(seen) == [("one", "alpha"), ("two", "beta")]
-
-
-class TestD1ParameterHandling:
-    def test_empty_params_list(self):
-        wrapper = D1_BACKEND
-
-        result_query, result_params = wrapper.process_query("SELECT * FROM users", [])
-
-        assert result_query == "SELECT * FROM users"
-        assert result_params == []
-
-    def test_special_characters_in_params(self):
-        wrapper = D1_BACKEND
-
-        result_query, result_params = wrapper.process_query(
-            "INSERT INTO users (name) VALUES (%s)", ["test'; DROP TABLE users; --"]
-        )
-
-        assert result_params == ["test'; DROP TABLE users; --"]
-        assert "?" in result_query
-
-    def test_unicode_params(self):
-        wrapper = D1_BACKEND
-
-        _, result_params = wrapper.process_query(
-            "INSERT INTO users (name) VALUES (%s)", [""]
-        )
-
-        assert result_params == [""]
-
-    def test_large_number_of_params(self):
-        wrapper = D1_BACKEND
-
-        placeholders = ", ".join(["%s"] * 50)
-        result_query, result_params = wrapper.process_query(
-            f"INSERT INTO test VALUES ({placeholders})", list(range(50))
-        )
-
-        assert result_query.count("?") == 50
-        assert len(result_params) == 50
