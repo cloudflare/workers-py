@@ -251,6 +251,22 @@ class TestR2StorageListdirEdgeCases:
         assert directories == []
         assert files == ["file.txt"]
 
+    def test_listdir_reads_every_page(self):
+        storage = make_live_r2_storage(location=unique_name("r2-listdir-pages"))
+        bucket = storage._bucket
+        # R2 returns at most 1000 entries per call. Use small pages to keep this fast.
+        storage._bucket = SimpleNamespace(
+            put=bucket.put, list=lambda options: bucket.list({**options, "limit": 2})
+        )
+
+        for name in ("a.txt", "b.txt", "c.txt", "d/nested.txt", "e.txt"):
+            save_bytes(storage, name, b"x")
+
+        directories, files = storage.listdir("")
+
+        assert directories == ["d"]
+        assert files == ["a.txt", "b.txt", "c.txt", "e.txt"]
+
 
 class TestR2StorageTimeMethodsFallback:
     def test_get_accessed_time_returns_modified_time(self):

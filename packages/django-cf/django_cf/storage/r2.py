@@ -163,18 +163,29 @@ class R2Storage(Storage):
             full_path += "/"
 
         bucket = self._get_bucket()
-        result = run_sync(bucket.list({"prefix": full_path, "delimiter": "/"}))
+        options = {"prefix": full_path, "delimiter": "/"}
+        directories = []
+        files = []
+        while True:
+            result = run_sync(bucket.list(options))
 
-        delimited_prefixes = result.get("delimitedPrefixes", [])
-        directories = [
-            os.path.basename(delimited_prefix.replace(full_path, "", 1).rstrip("/"))
-            for delimited_prefix in delimited_prefixes
-        ]
+            delimited_prefixes = result.get("delimitedPrefixes", [])
+            directories.extend(
+                os.path.basename(delimited_prefix.replace(full_path, "", 1).rstrip("/"))
+                for delimited_prefix in delimited_prefixes
+            )
 
-        objects = result.get("objects", [])
-        files = [
-            os.path.basename(obj.key) for obj in objects if not obj.key.endswith("/")
-        ]
+            objects = result.get("objects", [])
+            files.extend(
+                os.path.basename(obj.key)
+                for obj in objects
+                if not obj.key.endswith("/")
+            )
+
+            # R2 returns at most 1000 entries per call
+            if not result.get("truncated"):
+                break
+            options["cursor"] = result["cursor"]
 
         return directories, files
 
