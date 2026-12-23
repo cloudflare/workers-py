@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.2.18 (2026-12-23)
+
+### Bug Fixes
+
+- List all files in R2Storage.listdir ([#303](https://github.com/cloudflare/workers-py/pull/303),
+  [`c7ea61c`](https://github.com/cloudflare/workers-py/commit/c7ea61c3620f8a331dd7122df9a3eda40044dbed))
+
+
 ## v0.2.17 (2026-10-06)
 
 ### Bug Fixes
