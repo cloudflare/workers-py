@@ -292,7 +292,7 @@ class CFCursor:
         from decimal import Decimal
 
         # Transform django_date_trunc function calls to SQLite equivalents
-        query = replace_date_trunc_in_sql(query)
+        rewritten_query = replace_date_trunc_in_sql(query)
 
         if params:
             newParams = []
@@ -308,7 +308,24 @@ class CFCursor:
 
             params = tuple(newParams)
 
-        self.lastResult = self.database.databaseWrapper.run_query(query, params)
+        wrapper = self.database.databaseWrapper
+        try:
+            self.lastResult = wrapper.run_query(rewritten_query, params)
+        except Exception as error:
+            binding_error = "Error: Wrong number of parameter bindings for SQL query."
+            if (
+                wrapper.vendor == "cloudflare_durable_objects"
+                and query.count("django_datetime_trunc(")
+                > rewritten_query.count("django_datetime_trunc(")
+                and str(error) == binding_error
+            ):
+                error.add_note(
+                    "Django datetime truncation on Durable Objects produced a binding "
+                    "count mismatch. Filter with UTC timestamp ranges, or fetch the "
+                    "timestamps and convert to the target time zone before truncating "
+                    "in Python."
+                )
+            raise
 
         return self
 
