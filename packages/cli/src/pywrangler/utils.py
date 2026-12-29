@@ -24,7 +24,8 @@ from uv import find_uv_bin
 from .metadata import PYTHON_COMPAT_VERSIONS
 
 WRANGLER_COMMAND = ["npx", "--yes", "wrangler"]
-WRANGLER_CREATE_COMMAND = ["npx", "--yes", "create-cloudflare"]
+# create-cloudflare 3.x is retired and no longer creates projects (see #304).
+WRANGLER_CREATE_COMMAND = ["npx", "--yes", "create-cloudflare@2"]
 
 logger = logging.getLogger(__name__)
 
