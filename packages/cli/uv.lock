@@ -740,7 +740,7 @@ wheels = [
 
 [[package]]
 name = "workers-py"
-version = "1.17.10"
+version = "1.17.11"
 source = { editable = "." }
 dependencies = [
     { name = "click" },

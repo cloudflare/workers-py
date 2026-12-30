@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.17.11 (2026-12-30)
+
+### Bug Fixes
+
+- Pin create-cloudflare version to 2 ([#307](https://github.com/cloudflare/workers-py/pull/307),
+  [`036502c`](https://github.com/cloudflare/workers-py/commit/036502c256c01261a21d0389df630a719a6bc811))
+
+
 ## v1.17.10 (2026-12-08)
 
 ### Bug Fixes
