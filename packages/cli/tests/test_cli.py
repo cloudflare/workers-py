@@ -669,6 +669,27 @@ def test_proxy_to_wrangler_unknown_command(mock_proxy_to_wrangler):
     )
 
 
+@patch("pywrangler.cli.run_command")
+@patch("sys.argv", ["pywrangler", "init", "my-worker"])
+def test_init_uses_pinned_create_cloudflare(mock_run_command):
+    """init must call create-cloudflare@2; the unpinned 3.x is retired (#304)."""
+    mock_run_command.return_value = Mock(returncode=0)
+
+    result = CliRunner().invoke(app, ["init", "my-worker"])
+
+    assert result.exit_code == 0
+    mock_run_command.assert_called_once()
+    command = mock_run_command.call_args.args[0]
+    assert command == [
+        "npx",
+        "--yes",
+        "create-cloudflare@2",
+        "--lang=python",
+        "--no-deploy",
+        "my-worker",
+    ]
+
+
 @patch("pywrangler.utils.check_wrangler_version")
 @patch("pywrangler.cli._proxy_to_wrangler")
 @patch("pywrangler.cli.sync")
