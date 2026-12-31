@@ -57,3 +57,19 @@ async def test_do_orm_wsgi_filter_order_and_delete_through_django_url(env):
     assert payload["excluded"] == ["one", "three"]
     assert payload["deleted"] == 3
     assert payload["remaining"] == 0
+
+
+@pytest.mark.asyncio
+async def test_do_objects_in_one_isolate_use_their_own_storage(env):
+    namespace = env.DO_STORAGE
+    first = namespace.get(namespace.idFromName("first"))
+    second = namespace.get(namespace.idFromName("second"))
+    await first.create_orm_table()
+    await second.create_orm_table()
+
+    for stub in (first, second):
+        response = await stub.fetch(f"{DO_BASE_URL}/do/orm/crud/")
+        assert response.status == 200
+        payload = await read_json(response)
+        assert payload["created_id"] == 1
+        assert payload["remaining"] == ["alpha-updated", "charlie"]

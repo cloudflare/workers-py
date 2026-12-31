@@ -5,7 +5,7 @@ from django.db import connections
 from workers import DurableObject
 
 from django_cf import DjangoCFDurableObject
-from django_cf.db.backends.do.storage import get_storage
+from django_cf.db.backends.do.storage import get_storage, request_storage
 
 
 class TestDurableObject(DjangoCFDurableObject, DurableObject):
@@ -17,6 +17,7 @@ class TestDurableObject(DjangoCFDurableObject, DurableObject):
 
     @property
     def database(self):
+        request_storage.set(self.ctx.storage.sql)
         return connections["do"]
 
     async def create_orm_table(self):
