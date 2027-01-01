@@ -70,5 +70,5 @@ jspm_packages/
 node_modules
 staticfiles
 python_modules
-.venv-workerse
+.venv-workers
 .venv

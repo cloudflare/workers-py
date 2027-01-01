@@ -31,6 +31,8 @@ uv run pywrangler --help
 uv run pywrangler sync
 ```
 
+When `pywrangler sync` refreshes `python_modules/`, it creates a `.gitignore` there to keep generated dependencies out of Git and leaves an existing `.gitignore` unchanged.
+
 ### Development
 
 To run the CLI tool while developing it, install it globally:
